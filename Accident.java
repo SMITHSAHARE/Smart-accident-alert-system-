@@ -1,0 +1,118 @@
+package com.accident.alert.entity;
+
+import javax.persistence.*;
+
+import lombok.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "accidents")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Accident {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    // Link to the driver involved
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "driver_id", nullable = false)
+    private Driver driver;
+
+    // Raw sensor readings at time of accident
+    @Column(name = "accelerometer_x")
+    private Double accelerometerX;
+
+    @Column(name = "accelerometer_y")
+    private Double accelerometerY;
+
+    @Column(name = "accelerometer_z")
+    private Double accelerometerZ;
+
+    @Column(name = "gyroscope_x")
+    private Double gyroscopeX;
+
+    @Column(name = "gyroscope_y")
+    private Double gyroscopeY;
+
+    @Column(name = "gyroscope_z")
+    private Double gyroscopeZ;
+
+    // Impact force magnitude calculated from sensor data
+    @Column(name = "impact_magnitude", nullable = false)
+    private Double impactMagnitude;
+
+    // SEVERITY: LOW, MEDIUM, HIGH
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private AccidentSeverity severity;
+
+    // STATUS: DETECTED, CONFIRMING, CONFIRMED, CANCELLED, ALERT_SENT
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private AccidentStatus status = AccidentStatus.DETECTED;
+
+    // How many times the system asked the driver "Are you OK?"
+    @Column(name = "confirmation_attempts")
+    @Builder.Default
+    private Integer confirmationAttempts = 0;
+
+    // Driver's response to "Are you OK?"
+    @Column(name = "driver_responded")
+    @Builder.Default
+    private Boolean driverResponded = false;
+
+    // GPS location at time of accident
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
+    @Column(name = "location_address")
+    private String locationAddress;
+
+    // Was emergency alert successfully sent?
+    @Column(name = "alert_sent")
+    @Builder.Default
+    private Boolean alertSent = false;
+
+    @Column(name = "alert_sent_at")
+    private LocalDateTime alertSentAt;
+
+    @Column(name = "detected_at")
+    @Builder.Default
+    private LocalDateTime detectedAt = LocalDateTime.now();
+
+    @Column(name = "resolved_at")
+    private LocalDateTime resolvedAt;
+
+    @Column(name = "notes")
+    private String notes;
+
+    @PrePersist
+    protected void onCreate() {
+        detectedAt = LocalDateTime.now();
+    }
+
+    // ---- Enums ----
+
+    public enum AccidentSeverity {
+        LOW,    // Impact < 5G  → Ask driver 3 times
+        MEDIUM, // Impact 5–15G → Ask driver, shorter timeout
+        HIGH    // Impact > 15G → Immediate alert, no confirmation
+    }
+
+    public enum AccidentStatus {
+        DETECTED,     // Accident just detected by sensors
+        CONFIRMING,   // System is asking driver "Are you OK?"
+        CONFIRMED,    // Confirmed as real accident (no driver response)
+        DRIVER_OK,    // Driver said "I am OK" → info SMS+Email sent, NO ambulance
+        CANCELLED,    // Reserved for future use (manual cancel by admin)
+        ALERT_SENT    // Full emergency alert dispatched (SMS + Email + Ambulance)
+    }
+}
